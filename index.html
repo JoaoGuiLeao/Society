@@ -41,10 +41,21 @@ tr.q td{background:color-mix(in srgb,var(--ac) 14%,transparent)}
 .bd.ok{background:var(--ac);color:#fff}
 .champ{text-align:center;font-size:1.4rem;padding:20px;border:2px solid var(--ac)}
 .top{display:flex;justify-content:space-between;align-items:center}
+main{padding-top:64px}
+#ball{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;z-index:20;width:50px;height:50px;border-radius:50%;padding:0;font-size:1.7rem;display:none;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--bd);box-shadow:0 2px 8px #0003}
+.ov{position:fixed;inset:0;background:#0009;z-index:30;display:flex;align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 12px;overflow:auto}
+.sheet{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;width:100%;max-width:560px}
+.pl{margin-top:12px;border-top:1px solid var(--bd);padding-top:8px}
+.pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:8px}
+.pr,.ph{display:grid;grid-template-columns:1fr 52px 52px;gap:6px;align-items:center;font-size:.9rem;margin-top:4px}
+.ph{color:var(--mu);font-size:.75rem;text-align:center}.ph span:first-child{text-align:left}
+.pr input{width:100%}
 </style>
 </head>
 <body>
+<button id="ball" onclick="rk()" aria-label="Estatísticas dos jogadores">⚽</button>
 <main id="app"></main>
+<div id="rk"></div>
 <script>
 const COL={Vermelho:'#e53935',Verde:'#2e7d32',Azul:'#1e88e5',Amarelo:'#fdd835',Preto:'#222222',Branco:'#f1f1f1',Laranja:'#fb8c00',Roxo:'#8e24aa'};
 const NAMES=['Ana','Bruno','Caio','Davi','Edu','Fabio','Gui','Hugo','Igor','João','Kaio','Léo','Marcos','Nando','Otávio','Paulo','Rafa','Sergio','Tiago','Vitor','Wesley','Yuri','Zeca','André','Beto','Carlos','Diego','Enzo','Felipe','Gabriel'];
@@ -71,7 +82,8 @@ function draw(){
   for(const g of['A','B']){const[x,y,z]=S.groups[g];[[x,y],[x,z],[y,z]].forEach((par,k)=>S.ms.push(mk(g+(k+1),par[0],par[1],g)))}
   S.step=1;save();render();
 }
-function mk(id,a,b,g){return{id,g,a,b,ga:0,gb:0,ya:0,yb:0,ra:0,rb:0,done:false,pen:''}}
+const Z=()=>[0,1,2,3,4].map(()=>[0,0]);
+function mk(id,a,b,g){return{id,g,a,b,ga:0,gb:0,ya:0,yb:0,ra:0,rb:0,done:false,pen:'',pa:Z(),pb:Z()}}
 function reset(){if($('rc').dataset.s!=='1'){$('rc').dataset.s='1';$('rc').textContent='Clique de novo para apagar tudo';return}S=fresh();save();render()}
 
 function table(g){
@@ -101,7 +113,11 @@ function ko(){
 }
 function conf(id){
   const m=S.ms.find(x=>x.id===id);const v=k=>Math.max(0,parseInt($(id+k).value)||0);
-  m.ga=v('ga');m.gb=v('gb');m.ya=v('ya');m.yb=v('yb');m.ra=v('ra');m.rb=v('rb');
+  const P={};
+  for(const k of['a','b']){const gl=v('g'+k);let sg=0,sa=0,bad=false;
+    P[k]=[0,1,2,3,4].map(i=>{const g=Math.max(0,parseInt($(id+'_g'+k+i).value)||0),a=Math.max(0,parseInt($(id+'_a'+k+i).value)||0);sg+=g;sa+=a;if(g+a>gl)bad=true;return[g,a]});
+    if(sg>gl||sa>gl||bad)return alert('Time '+S.teams[m[k]].c+': a soma de gols e a soma de assistências não podem passar de '+gl+' (gols do time), e um jogador não pode ter gol e assistência no mesmo lance. Pode ser menos, por exemplo em gol contra.')}
+  m.pa=P.a;m.pb=P.b;m.ga=v('ga');m.gb=v('gb');m.ya=v('ya');m.yb=v('yb');m.ra=v('ra');m.rb=v('rb');
   const p=$(id+'pen');m.pen=(m.ga===m.gb&&!m.g&&p)?p.value:'';
   if(m.ga===m.gb&&!m.g&&!m.pen)return alert('Empate no mata-mata: escolha quem venceu nos pênaltis.');
   m.done=true;save();render();
@@ -111,11 +127,26 @@ function card(m){
   const side=(k,id)=>`<div class="t">${tn(id)}<input type="number" min="0" id="${m.id}g${k}" value="${m['g'+k]}" aria-label="Gols">${f(k)}</div>`;
   const pen=!m.g?`<div class="row" style="margin-top:8px;justify-content:center"><span class="bd">Se empatar, pênaltis:</span><select id="${m.id}pen"><option value="">—</option><option value="a" ${m.pen==='a'?'selected':''}>${S.teams[m.a].c}</option><option value="b" ${m.pen==='b'?'selected':''}>${S.teams[m.b].c}</option></select></div>`:'';
   return `<div class="card"><div class="top"><span class="bd ${m.done?'ok':''}">${m.done?'Confirmado':'Pendente'}</span></div>
-  <div class="m" style="margin-top:8px">${side('a',m.a)}<span class="x">x</span>${side('b',m.b)}</div>${pen}
+  <div class="m" style="margin-top:8px">${side('a',m.a)}<span class="x">x</span>${side('b',m.b)}</div>${plr(m)}${pen}
   <button class="big" onclick="conf('${m.id}')">${m.done?'Atualizar resultado':'Confirmar jogo'}</button></div>`;
 }
+function plr(m){
+  m.pa=m.pa||Z();m.pb=m.pb||Z();
+  const col=k=>`<div><b>${tn(m[k])}</b><div class="ph"><span>Nome</span><span>G</span><span>A</span></div>${S.teams[m[k]].p.map((n,i)=>`<div class="pr"><span>${n}</span><input type="number" min="0" id="${m.id}_g${k}${i}" value="${m['p'+k][i][0]}"><input type="number" min="0" id="${m.id}_a${k}${i}" value="${m['p'+k][i][1]}"></div>`).join('')}</div>`;
+  return `<div class="pl"><div class="bd" style="display:inline-block">Gols (G) e assistências (A)</div><div class="pg">${col('a')}${col('b')}</div><p class="s" style="font-size:.8rem;margin:8px 0 0">A soma de cada time não pode passar dos gols do time, mas pode ser menor (gol contra, por exemplo).</p></div>`;
+}
+function stats(){const o={};S.ms.filter(m=>m.done).forEach(m=>['a','b'].forEach(k=>(m['p'+k]||[]).forEach((x,i)=>{const key=m[k]+'-'+i;o[key]=o[key]||{n:S.teams[m[k]].p[i],t:m[k],g:0,a:0};o[key].g+=x[0];o[key].a+=x[1]})));return Object.values(o)}
+let RT='g';
+function closeRk(){$('rk').innerHTML=''}
+function rk(t){
+  if(t)RT=t;
+  const f=RT==='g'?x=>x.g:RT==='a'?x=>x.a:x=>x.g+x.a;
+  const l=stats().filter(x=>f(x)>0).sort((x,y)=>f(y)-f(x)||y.g-x.g||x.n.localeCompare(y.n));
+  const tab=(k,n)=>`<button class="${RT===k?'':'g'}" onclick="rk('${k}')">${n}</button>`;
+  $('rk').innerHTML=`<div class="ov" onclick="if(event.target===this)closeRk()"><div class="sheet"><div class="top"><h2 style="margin:0">⚽ Estatísticas</h2><button class="g" onclick="closeRk()">Fechar</button></div><div class="row" style="margin:12px 0">${tab('g','Artilheiros')}${tab('a','Assistências')}${tab('p','Participações')}</div>${l.length?`<div class="tbl"><table><tr><th>#</th><th>Jogador</th><th>Time</th>${RT==='g'?'<th>Gols</th>':RT==='a'?'<th>Assist.</th>':'<th>G</th><th>A</th><th>G+A</th>'}</tr>${l.map((x,i)=>`<tr><td>${i+1}</td><td>${x.n}</td><td><span class="dot" style="background:${COL[S.teams[x.t].c]}"></span>${S.teams[x.t].c}</td>${RT==='g'?`<td><b>${x.g}</b></td>`:RT==='a'?`<td><b>${x.a}</b></td>`:`<td>${x.g}</td><td>${x.a}</td><td><b>${x.g+x.a}</b></td>`}</tr>`).join('')}</table></div>`:'<p class="s">Nenhum registro ainda. Lance gols e assistências ao confirmar os jogos.</p>'}</div></div>`;
+}
 function render(){
-  const a=$('app');
+  const a=$('app');$('ball').style.display=S.step===1?'flex':'none';
   if(S.step===0){
     a.innerHTML=`<h1>⚽ Campeonato de Society</h1><p class="s">Cadastre os participantes e as cores das camisas.</p>
     <div class="card"><h2 style="margin-top:0">Participantes (${S.players.length}/30)</h2>
