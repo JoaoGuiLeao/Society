@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Campeonato de Society</title>
+<meta name="claude:search" content="Site para organizar um campeonato de society: cadastra 30 jogadores e 6 cores de camisa, sorteia 6 times em 2 grupos, mostra tabela com pontos e saldo de gols, registra gols e cartões e gera semifinais e final.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<style>
+:root{--bg:#f4f6f4;--card:#fff;--tx:#14211a;--mu:#62736a;--ac:#1b8a4b;--bd:#dde5df;--in:#f0f4f1;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media(prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1511;--card:#17211b;--tx:#e8f0ea;--mu:#93a69a;--ac:#35c76f;--bd:#2a3a30;--in:#1f2c24}}
+:root[data-theme="dark"]{--bg:#0e1511;--card:#17211b;--tx:#e8f0ea;--mu:#93a69a;--ac:#35c76f;--bd:#2a3a30;--in:#1f2c24}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;line-height:1.4}
+main{max-width:900px;margin:0 auto;padding:16px}
+h1{font-size:1.5rem;margin:8px 0 2px}h2{font-size:1.1rem;margin:22px 0 10px}
+p.s{color:var(--mu);margin:0 0 12px}
+.card{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;margin-bottom:12px}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+input,select{background:var(--in);color:var(--tx);border:1px solid var(--bd);border-radius:8px;padding:9px;font-size:1rem}
+input[type=number]{width:54px;text-align:center;padding:7px 4px}
+button{background:var(--ac);color:#fff;border:0;border-radius:8px;padding:10px 14px;font-size:1rem;font-weight:600;cursor:pointer}
+button.g{background:var(--in);color:var(--tx);border:1px solid var(--bd)}
+button.big{width:100%;padding:14px;margin-top:8px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.chip{background:var(--in);border:1px solid var(--bd);border-radius:99px;padding:4px 10px;font-size:.9rem;cursor:pointer}
+.dot{display:inline-block;width:14px;height:14px;border-radius:50%;border:1px solid #8886;vertical-align:-2px;margin-right:6px}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px}
+.tbl{overflow-x:auto}
+table{border-collapse:collapse;width:100%;font-size:.9rem}
+th,td{padding:6px 5px;text-align:center;border-bottom:1px solid var(--bd);white-space:nowrap}
+th:nth-child(2),td:nth-child(2){text-align:left}
+th{color:var(--mu);font-weight:600}
+tr.q td{background:color-mix(in srgb,var(--ac) 14%,transparent)}
+.m{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start}
+.m .t{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;font-weight:600}
+.m .t div.f{display:flex;gap:4px;font-size:.7rem;color:var(--mu);font-weight:400}
+.m .t div.f label{display:flex;flex-direction:column;align-items:center;gap:2px}
+.x{align-self:center;color:var(--mu);font-weight:700}
+.bd{font-size:.75rem;padding:2px 8px;border-radius:99px;background:var(--in);color:var(--mu)}
+.bd.ok{background:var(--ac);color:#fff}
+.champ{text-align:center;font-size:1.4rem;padding:20px;border:2px solid var(--ac)}
+.top{display:flex;justify-content:space-between;align-items:center}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+const COL={Vermelho:'#e53935',Verde:'#2e7d32',Azul:'#1e88e5',Amarelo:'#fdd835',Preto:'#222222',Branco:'#f1f1f1',Laranja:'#fb8c00',Roxo:'#8e24aa'};
+const NAMES=['Ana','Bruno','Caio','Davi','Edu','Fabio','Gui','Hugo','Igor','João','Kaio','Léo','Marcos','Nando','Otávio','Paulo','Rafa','Sergio','Tiago','Vitor','Wesley','Yuri','Zeca','André','Beto','Carlos','Diego','Enzo','Felipe','Gabriel'];
+let S=null;
+try{S=JSON.parse(localStorage.getItem('society')||'null')}catch(e){}
+if(!S)S=fresh();
+function fresh(){return{step:0,players:[],colors:['Vermelho','Verde','Azul','Amarelo','Preto','Branco'],teams:[],groups:{A:[],B:[]},ms:[]}}
+function save(){try{localStorage.setItem('society',JSON.stringify(S))}catch(e){}}
+function sh(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const $=id=>document.getElementById(id);
+const tn=id=>{const t=S.teams[id];return `<span class="dot" style="background:${COL[t.c]}"></span>Time ${t.c}`};
+
+function addP(){const i=$('pn');const v=i.value.trim();if(v&&S.players.length<30){S.players.push(v);i.value='';save();render();$('pn').focus()}}
+function delP(i){S.players.splice(i,1);save();render()}
+function demo(){S.players=NAMES.slice();save();render()}
+function setC(i,v){S.colors[i]=v;save()}
+function draw(){
+  if(S.players.length!==30)return alert('Cadastre exatamente 30 participantes.');
+  if(new Set(S.colors).size!==6)return alert('Escolha 6 cores diferentes.');
+  const p=sh(S.players);
+  S.teams=S.colors.map((c,i)=>({c,p:p.slice(i*5,i*5+5)}));
+  const o=sh([0,1,2,3,4,5]);S.groups={A:o.slice(0,3),B:o.slice(3)};
+  S.ms=[];
+  for(const g of['A','B']){const[x,y,z]=S.groups[g];[[x,y],[x,z],[y,z]].forEach((par,k)=>S.ms.push(mk(g+(k+1),par[0],par[1],g)))}
+  S.step=1;save();render();
+}
+function mk(id,a,b,g){return{id,g,a,b,ga:0,gb:0,ya:0,yb:0,ra:0,rb:0,done:false,pen:''}}
+function reset(){if($('rc').dataset.s!=='1'){$('rc').dataset.s='1';$('rc').textContent='Clique de novo para apagar tudo';return}S=fresh();save();render()}
+
+function table(g){
+  const r=S.groups[g].map(id=>({id,p:0,j:0,v:0,e:0,d:0,gp:0,gc:0,ca:0,cv:0}));
+  S.ms.filter(m=>m.g===g&&m.done).forEach(m=>{
+    const A=r.find(x=>x.id===m.a),B=r.find(x=>x.id===m.b);
+    [[A,m.ga,m.gb,m.ya,m.ra],[B,m.gb,m.ga,m.yb,m.rb]].forEach(([t,f,c,y,v])=>{
+      t.j++;t.gp+=f;t.gc+=c;t.ca+=y;t.cv+=v;
+      if(f>c){t.v++;t.p+=3}else if(f===c){t.e++;t.p++}else t.d++;
+    });
+  });
+  return r.sort((a,b)=>b.p-a.p||(b.gp-b.gc)-(a.gp-a.gc)||b.gp-a.gp||(a.ca+3*a.cv)-(b.ca+3*b.cv));
+}
+function win(m){if(!m||!m.done)return null;return m.ga>m.gb?m.a:m.gb>m.ga?m.b:(m.pen==='a'?m.a:m.pen==='b'?m.b:null)}
+function sync(id,a,b){
+  let m=S.ms.find(x=>x.id===id);
+  if(!m||m.a!==a||m.b!==b){S.ms=S.ms.filter(x=>x.id!==id);S.ms.push(mk(id,a,b,null))}
+}
+function ko(){
+  const gm=S.ms.filter(m=>m.g);
+  if(!gm.every(m=>m.done)){S.ms=gm;return false}
+  const A=table('A'),B=table('B');
+  sync('S1',A[1].id,B[0].id);sync('S2',B[1].id,A[0].id);
+  const w1=win(S.ms.find(m=>m.id==='S1')),w2=win(S.ms.find(m=>m.id==='S2'));
+  if(w1!==null&&w2!==null)sync('F',w1,w2);else S.ms=S.ms.filter(m=>m.id!=='F');
+  return true;
+}
+function conf(id){
+  const m=S.ms.find(x=>x.id===id);const v=k=>Math.max(0,parseInt($(id+k).value)||0);
+  m.ga=v('ga');m.gb=v('gb');m.ya=v('ya');m.yb=v('yb');m.ra=v('ra');m.rb=v('rb');
+  const p=$(id+'pen');m.pen=(m.ga===m.gb&&!m.g&&p)?p.value:'';
+  if(m.ga===m.gb&&!m.g&&!m.pen)return alert('Empate no mata-mata: escolha quem venceu nos pênaltis.');
+  m.done=true;save();render();
+}
+function card(m){
+  const f=(k,s)=>`<div class="f"><label>Amarelos<input type="number" min="0" id="${m.id}y${k}" value="${m['y'+k]}"></label><label>Vermelhos<input type="number" min="0" id="${m.id}r${k}" value="${m['r'+k]}"></label></div>`;
+  const side=(k,id)=>`<div class="t">${tn(id)}<input type="number" min="0" id="${m.id}g${k}" value="${m['g'+k]}" aria-label="Gols">${f(k)}</div>`;
+  const pen=!m.g?`<div class="row" style="margin-top:8px;justify-content:center"><span class="bd">Se empatar, pênaltis:</span><select id="${m.id}pen"><option value="">—</option><option value="a" ${m.pen==='a'?'selected':''}>${S.teams[m.a].c}</option><option value="b" ${m.pen==='b'?'selected':''}>${S.teams[m.b].c}</option></select></div>`:'';
+  return `<div class="card"><div class="top"><span class="bd ${m.done?'ok':''}">${m.done?'Confirmado':'Pendente'}</span></div>
+  <div class="m" style="margin-top:8px">${side('a',m.a)}<span class="x">x</span>${side('b',m.b)}</div>${pen}
+  <button class="big" onclick="conf('${m.id}')">${m.done?'Atualizar resultado':'Confirmar jogo'}</button></div>`;
+}
+function render(){
+  const a=$('app');
+  if(S.step===0){
+    a.innerHTML=`<h1>⚽ Campeonato de Society</h1><p class="s">Cadastre os participantes e as cores das camisas.</p>
+    <div class="card"><h2 style="margin-top:0">Participantes (${S.players.length}/30)</h2>
+    <div class="row"><input id="pn" placeholder="Nome do jogador" style="flex:1;min-width:150px" onkeydown="if(event.key==='Enter')addP()" ${S.players.length>=30?'disabled':''}><button onclick="addP()">Adicionar</button><button class="g" onclick="demo()">Exemplo</button></div>
+    <div class="chips">${S.players.map((p,i)=>`<span class="chip" title="Remover" onclick="delP(${i})">${p} ✕</span>`).join('')}</div></div>
+    <div class="card"><h2 style="margin-top:0">6 cores de camisa</h2><div class="grid">${S.colors.map((c,i)=>`<div class="row"><span class="dot" style="background:${COL[c]}"></span><select onchange="setC(${i},this.value);render()">${Object.keys(COL).map(k=>`<option ${k===c?'selected':''}>${k}</option>`).join('')}</select></div>`).join('')}</div></div>
+    <button class="big" onclick="draw()" ${S.players.length===30?'':'style="opacity:.5"'}>Confirmar e sortear times</button>`;
+    return;
+  }
+  const kd=ko();save();
+  let h=`<div class="top"><h1>⚽ Campeonato de Society</h1><button class="g" id="rc" onclick="reset()">Recomeçar</button></div>`;
+  h+=`<h2>Times sorteados</h2><div class="grid">${S.teams.map((t,i)=>`<div class="card"><b>${tn(i)}</b><div class="chips">${t.p.map(p=>`<span class="chip" style="cursor:default">${p}</span>`).join('')}</div></div>`).join('')}</div>`;
+  for(const g of['A','B']){
+    const tb=table(g);
+    h+=`<h2>Grupo ${g}</h2><div class="card tbl"><table><tr><th>#</th><th>Time</th><th>P</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th><th>CA</th><th>CV</th></tr>${tb.map((r,i)=>`<tr class="${i<2?'q':''}"><td>${i+1}</td><td>${tn(r.id)}</td><td><b>${r.p}</b></td><td>${r.j}</td><td>${r.v}</td><td>${r.e}</td><td>${r.d}</td><td>${r.gp}</td><td>${r.gc}</td><td>${r.gp-r.gc}</td><td>${r.ca}</td><td>${r.cv}</td></tr>`).join('')}</table></div>
+    <div class="grid">${S.ms.filter(m=>m.g===g).map(card).join('')}</div>`;
+  }
+  if(kd){
+    h+=`<h2>Semifinais</h2><p class="s">2º de um grupo contra o 1º do outro.</p><div class="grid">${S.ms.filter(m=>m.id[0]==='S').map(card).join('')}</div>`;
+    const f=S.ms.find(m=>m.id==='F');
+    if(f){h+=`<h2>Final</h2>${card(f)}`;const w=win(f);if(w!==null)h+=`<div class="card champ">🏆 Campeão: ${tn(w)}<div class="chips" style="justify-content:center">${S.teams[w].p.map(p=>`<span class="chip" style="cursor:default">${p}</span>`).join('')}</div></div>`}
+  }else h+=`<p class="s" style="margin-top:16px">As semifinais aparecem quando os 6 jogos da fase de grupos forem confirmados.</p>`;
+  a.innerHTML=h;
+}
+render();
+</script>
+</body>
+</html>
