@@ -33,4 +33,172 @@ th{color:var(--mu);font-weight:600}
 tr.q td{background:color-mix(in srgb,var(--ac) 14%,transparent)}
 .m{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start}
 .m .t{display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center;font-weight:600}
-.m .t
+.m .t div.f{display:flex;gap:4px;font-size:.7rem;color:var(--mu);font-weight:400}
+.m .t div.f label{display:flex;flex-direction:column;align-items:center;gap:2px}
+.x{align-self:center;color:var(--mu);font-weight:700}
+.bd{font-size:.75rem;padding:2px 8px;border-radius:99px;background:var(--in);color:var(--mu)}
+.bd.ok{background:var(--ac);color:#fff}
+.champ{text-align:center;font-size:1.4rem;padding:20px;border:2px solid var(--ac)}
+.top{display:flex;justify-content:space-between;align-items:center}
+main{padding-top:64px}
+#ball{position:fixed;top:calc(env(safe-area-inset-top,0px) + 10px);right:12px;z-index:20;width:50px;height:50px;border-radius:50%;padding:0;font-size:1.7rem;display:none;align-items:center;justify-content:center;background:var(--card);border:1px solid var(--bd);box-shadow:0 2px 8px #0003}
+.ov{position:fixed;inset:0;background:#0009;z-index:30;display:flex;align-items:flex-start;justify-content:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 12px;overflow:auto}
+.sheet{background:var(--card);border:1px solid var(--bd);border-radius:14px;padding:14px;width:100%;max-width:560px}
+.pl{margin-top:12px;border-top:1px solid var(--bd);padding-top:8px}
+.pg{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:12px;margin-top:8px}
+.pr,.ph{display:grid;grid-template-columns:1fr 52px 52px;gap:6px;align-items:center;font-size:.9rem;margin-top:4px}
+.ph{color:var(--mu);font-size:.75rem;text-align:center}.ph span:first-child{text-align:left}
+.pr input{width:100%}
+</style>
+</head>
+<body>
+<button id="ball" onclick="rk()" aria-label="Estatísticas dos jogadores">⚽</button>
+<main id="app"></main>
+<div id="rk"></div>
+<script>
+const COL={Vermelho:'#e53935',Verde:'#2e7d32',Azul:'#1e88e5',Amarelo:'#fdd835',Preto:'#222222',Branco:'#f1f1f1',Laranja:'#fb8c00',Roxo:'#8e24aa'};
+const NAMES=['Ana','Bruno','Caio','Davi','Edu','Fabio','Gui','Hugo','Igor','João','Kaio','Léo','Marcos','Nando','Otávio','Paulo','Rafa','Sergio','Tiago','Vitor','Wesley','Yuri','Zeca','André','Beto','Carlos','Diego','Enzo','Felipe','Gabriel'];
+let S=null;
+try{S=JSON.parse(localStorage.getItem('society')||'null')}catch(e){}
+if(!S)S=fresh();
+function fresh(){return{step:0,players:[],colors:['Vermelho','Verde','Azul','Amarelo','Preto','Branco'],teams:[],groups:{A:[],B:[]},ms:[]}}
+function save(){try{localStorage.setItem('society',JSON.stringify(S))}catch(e){}}
+function sh(a){a=a.slice();for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
+const $=id=>document.getElementById(id);
+const tn=id=>{const t=S.teams[id];return `<span class="dot" style="background:${COL[t.c]}"></span>Time ${t.c}`};
+
+function addP(){const i=$('pn');const v=i.value.trim();if(v&&S.players.length<30){S.players.push(v);i.value='';save();render();$('pn').focus()}}
+function delP(i){S.players.splice(i,1);save();render()}
+function demo(){S.players=NAMES.slice();save();render()}
+function setC(i,v){S.colors[i]=v;save()}
+function draw(){
+  if(S.players.length!==30)return alert('Cadastre exatamente 30 participantes.');
+  if(new Set(S.colors).size!==6)return alert('Escolha 6 cores diferentes.');
+  const p=sh(S.players);
+  S.teams=S.colors.map((c,i)=>({c,p:p.slice(i*5,i*5+5)}));
+  const o=sh([0,1,2,3,4,5]);S.groups={A:o.slice(0,3),B:o.slice(3)};
+  S.ms=[];
+  for(const g of['A','B']){const[x,y,z]=S.groups[g];[[x,y],[x,z],[y,z]].forEach((par,k)=>S.ms.push(mk(g+(k+1),par[0],par[1],g)))}
+  S.step=1;save();render();
+}
+const Z=()=>[0,1,2,3,4].map(()=>[0,0]);
+function mk(id,a,b,g){return{id,g,a,b,ga:0,gb:0,ya:0,yb:0,ra:0,rb:0,done:false,pen:'',pa:Z(),pb:Z()}}
+function reset(){if($('rc').dataset.s!=='1'){$('rc').dataset.s='1';$('rc').textContent='Clique de novo para apagar tudo';return}S=fresh();save();render()}
+
+function table(g){
+  const r=S.groups[g].map(id=>({id,p:0,j:0,v:0,e:0,d:0,gp:0,gc:0,ca:0,cv:0}));
+  S.ms.filter(m=>m.g===g&&m.done).forEach(m=>{
+    const A=r.find(x=>x.id===m.a),B=r.find(x=>x.id===m.b);
+    [[A,m.ga,m.gb,m.ya,m.ra],[B,m.gb,m.ga,m.yb,m.rb]].forEach(([t,f,c,y,v])=>{
+      t.j++;t.gp+=f;t.gc+=c;t.ca+=y;t.cv+=v;
+      if(f>c){t.v++;t.p+=3}else if(f===c){t.e++;t.p++}else t.d++;
+    });
+  });
+  return r.sort((a,b)=>b.p-a.p||(b.gp-b.gc)-(a.gp-a.gc)||b.gp-a.gp||(a.ca+3*a.cv)-(b.ca+3*b.cv));
+}
+function win(m){if(!m||!m.done)return null;return m.ga>m.gb?m.a:m.gb>m.ga?m.b:(m.pen==='a'?m.a:m.pen==='b'?m.b:null)}
+function sync(id,a,b){
+  let m=S.ms.find(x=>x.id===id);
+  if(!m||m.a!==a||m.b!==b){S.ms=S.ms.filter(x=>x.id!==id);S.ms.push(mk(id,a,b,null))}
+}
+function ko(){
+  const gm=S.ms.filter(m=>m.g);
+  if(!gm.every(m=>m.done)){S.ms=gm;return false}
+  const A=table('A'),B=table('B');
+  sync('S1',A[1].id,B[0].id);sync('S2',B[1].id,A[0].id);
+  const w1=win(S.ms.find(m=>m.id==='S1')),w2=win(S.ms.find(m=>m.id==='S2'));
+  if(w1!==null&&w2!==null)sync('F',w1,w2);else S.ms=S.ms.filter(m=>m.id!=='F');
+  return true;
+}
+function conf(id){
+  const m=S.ms.find(x=>x.id===id);const v=k=>Math.max(0,parseInt($(id+k).value)||0);
+  const P={};
+  for(const k of['a','b']){const gl=v('g'+k);let sg=0,sa=0,bad=false;
+    P[k]=[0,1,2,3,4].map(i=>{const g=Math.max(0,parseInt($(id+'_g'+k+i).value)||0),a=Math.max(0,parseInt($(id+'_a'+k+i).value)||0);sg+=g;sa+=a;if(g+a>gl)bad=true;return[g,a]});
+    if(sg>gl||sa>gl||bad)return alert('Time '+S.teams[m[k]].c+': a soma de gols e a soma de assistências não podem passar de '+gl+' (gols do time), e um jogador não pode ter gol e assistência no mesmo lance. Pode ser menos, por exemplo em gol contra.')}
+  m.pa=P.a;m.pb=P.b;m.ga=v('ga');m.gb=v('gb');m.ya=v('ya');m.yb=v('yb');m.ra=v('ra');m.rb=v('rb');
+  const p=$(id+'pen');m.pen=(m.ga===m.gb&&!m.g&&p)?p.value:'';
+  if(m.ga===m.gb&&!m.g&&!m.pen)return alert('Empate no mata-mata: escolha quem venceu nos pênaltis.');
+  m.done=true;save();render();
+}
+function card(m){
+  const f=(k,s)=>`<div class="f"><label>Amarelos<input type="number" min="0" id="${m.id}y${k}" value="${m['y'+k]}"></label><label>Vermelhos<input type="number" min="0" id="${m.id}r${k}" value="${m['r'+k]}"></label></div>`;
+  const side=(k,id)=>`<div class="t">${tn(id)}<input type="number" min="0" id="${m.id}g${k}" value="${m['g'+k]}" aria-label="Gols">${f(k)}</div>`;
+  const pen=!m.g?`<div class="row" style="margin-top:8px;justify-content:center"><span class="bd">Se empatar, pênaltis:</span><select id="${m.id}pen"><option value="">—</option><option value="a" ${m.pen==='a'?'selected':''}>${S.teams[m.a].c}</option><option value="b" ${m.pen==='b'?'selected':''}>${S.teams[m.b].c}</option></select></div>`:'';
+  return `<div class="card"><div class="top"><span class="bd ${m.done?'ok':''}">${m.done?'Confirmado':'Pendente'}</span></div>
+  <div class="m" style="margin-top:8px">${side('a',m.a)}<span class="x">x</span>${side('b',m.b)}</div>${plr(m)}${pen}
+  <button class="big" onclick="conf('${m.id}')">${m.done?'Atualizar resultado':'Confirmar jogo'}</button></div>`;
+}
+function plr(m){
+  m.pa=m.pa||Z();m.pb=m.pb||Z();
+  const col=k=>`<div><b>${tn(m[k])}</b><div class="ph"><span>Nome</span><span>G</span><span>A</span></div>${S.teams[m[k]].p.map((n,i)=>`<div class="pr"><span>${n}</span><input type="number" min="0" id="${m.id}_g${k}${i}" value="${m['p'+k][i][0]}"><input type="number" min="0" id="${m.id}_a${k}${i}" value="${m['p'+k][i][1]}"></div>`).join('')}</div>`;
+  return `<div class="pl"><div class="bd" style="display:inline-block">Gols (G) e assistências (A)</div><div class="pg">${col('a')}${col('b')}</div><p class="s" style="font-size:.8rem;margin:8px 0 0">A soma de cada time não pode passar dos gols do time, mas pode ser menor (gol contra, por exemplo).</p></div>`;
+}
+function stats(){const o={};S.ms.filter(m=>m.done).forEach(m=>['a','b'].forEach(k=>(m['p'+k]||[]).forEach((x,i)=>{const key=m[k]+'-'+i;o[key]=o[key]||{n:S.teams[m[k]].p[i],t:m[k],g:0,a:0};o[key].g+=x[0];o[key].a+=x[1]})));return Object.values(o)}
+function resumo(){
+  const T=i=>'Time '+S.teams[i].c,L=[];
+  const lst=(m,j,kk)=>{const r=[];[kk].forEach(k=>(m['p'+k]||[]).forEach((x,i)=>{if(x[j])r.push(S.teams[m[k]].p[i]+(x[j]>1?' ('+x[j]+')':''))}));return r};
+  const det=m=>{let r='';for(const k of['a','b']){const g=lst(m,0,k),a=lst(m,1,k);if(g.length||a.length){r+='\n      *'+T(m[k])+'*';if(g.length)r+='\n         ⚽ '+g.join(', ');if(a.length)r+='\n         🅰️ '+a.join(', ')}}if(m.ya+m.yb+m.ra+m.rb)r+='\n      🟨 '+m.ya+' x '+m.yb+'   🟥 '+m.ra+' x '+m.rb;return r};
+  const jg=m=>m.done?'✅ '+T(m.a)+' *'+m.ga+' x '+m.gb+'* '+T(m.b)+(m.ga===m.gb&&!m.g&&m.pen?' (pên.: '+T(m[m.pen])+')':'')+det(m):'⏳ '+T(m.a)+' x '+T(m.b)+' (a jogar)';
+  L.push('🏆 *CAMPEONATO DE SOCIETY* 🏆','','👥 *TIMES*');
+  S.teams.forEach((t,i)=>L.push('▪️ *'+T(i)+'*: '+t.p.join(', ')));
+  for(const g of['A','B']){
+    L.push('','📊 *GRUPO '+g+'*');
+    table(g).forEach((r,i)=>L.push((i+1)+'º '+T(r.id)+' — *'+r.p+' pts* | '+r.j+'J '+r.v+'V '+r.e+'E '+r.d+'D | SG '+(r.gp-r.gc)+' | GP '+r.gp+' GC '+r.gc+' | 🟨'+r.ca+' 🟥'+r.cv));
+    L.push('','⚽ *JOGOS DO GRUPO '+g+'*');
+    S.ms.filter(m=>m.g===g).forEach(m=>L.push(jg(m)));
+  }
+  const sm=S.ms.filter(m=>m.id[0]==='S'),f=S.ms.find(m=>m.id==='F');
+  if(sm.length){L.push('','🔥 *SEMIFINAIS*');sm.forEach(m=>L.push(jg(m)))}
+  if(f){L.push('','🏁 *FINAL*',jg(f));const w=win(f);if(w!==null)L.push('','👑 *CAMPEÃO: '+T(w).toUpperCase()+'* 👑',S.teams[w].p.join(', '))}
+  const R=(fn,fmt)=>stats().filter(x=>fn(x)>0).sort((x,y)=>fn(y)-fn(x)||y.g-x.g||x.n.localeCompare(y.n)).map((x,i)=>(i+1)+'º '+x.n+' ('+S.teams[x.t].c+') — '+fmt(x));
+  [['🥇 *ARTILHEIROS*',x=>x.g,x=>x.g+(x.g>1?' gols':' gol')],['🅰️ *ASSISTÊNCIAS*',x=>x.a,x=>x.a+(x.a>1?' assist.':' assist.')],['🤝 *PARTICIPAÇÕES EM GOLS*',x=>x.g+x.a,x=>(x.g+x.a)+' ('+x.g+'G + '+x.a+'A)']].forEach(([t,fn,fmt])=>{const r=R(fn,fmt);if(r.length)L.push('',t,...r)});
+  return L.join('\n');
+}
+function copiar(){
+  const t=document.createElement('textarea');t.value=resumo();t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();let ok=false;
+  try{ok=document.execCommand('copy')}catch(e){}t.remove();
+  const m=o=>{const b=$('cb');b.textContent=o?'✅ Resumo copiado!':'Não foi possível copiar neste aparelho';setTimeout(()=>{b.textContent='📋 Copiar resumo'},2500)};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(()=>m(true),()=>m(ok));else m(ok);
+}
+let RT='g';
+function closeRk(){$('rk').innerHTML=''}
+function rk(t){
+  if(t)RT=t;
+  const f=RT==='g'?x=>x.g:RT==='a'?x=>x.a:x=>x.g+x.a;
+  const l=stats().filter(x=>f(x)>0).sort((x,y)=>f(y)-f(x)||y.g-x.g||x.n.localeCompare(y.n));
+  const tab=(k,n)=>`<button class="${RT===k?'':'g'}" onclick="rk('${k}')">${n}</button>`;
+  $('rk').innerHTML=`<div class="ov" onclick="if(event.target===this)closeRk()"><div class="sheet"><div class="top"><h2 style="margin:0">⚽ Estatísticas</h2><button class="g" onclick="closeRk()">Fechar</button></div><div class="row" style="margin:12px 0">${tab('g','Artilheiros')}${tab('a','Assistências')}${tab('p','Participações')}</div>${l.length?`<div class="tbl"><table><tr><th>#</th><th>Jogador</th><th>Time</th>${RT==='g'?'<th>Gols</th>':RT==='a'?'<th>Assist.</th>':'<th>G</th><th>A</th><th>G+A</th>'}</tr>${l.map((x,i)=>`<tr><td>${i+1}</td><td>${x.n}</td><td><span class="dot" style="background:${COL[S.teams[x.t].c]}"></span>${S.teams[x.t].c}</td>${RT==='g'?`<td><b>${x.g}</b></td>`:RT==='a'?`<td><b>${x.a}</b></td>`:`<td>${x.g}</td><td>${x.a}</td><td><b>${x.g+x.a}</b></td>`}</tr>`).join('')}</table></div>`:'<p class="s">Nenhum registro ainda. Lance gols e assistências ao confirmar os jogos.</p>'}</div></div>`;
+}
+function render(){
+  const a=$('app');$('ball').style.display=S.step===1?'flex':'none';
+  if(S.step===0){
+    a.innerHTML=`<h1>⚽ Campeonato de Society</h1><p class="s">Cadastre os participantes e as cores das camisas.</p>
+    <div class="card"><h2 style="margin-top:0">Participantes (${S.players.length}/30)</h2>
+    <div class="row"><input id="pn" placeholder="Nome do jogador" style="flex:1;min-width:150px" onkeydown="if(event.key==='Enter')addP()" ${S.players.length>=30?'disabled':''}><button onclick="addP()">Adicionar</button><button class="g" onclick="demo()">Exemplo</button></div>
+    <div class="chips">${S.players.map((p,i)=>`<span class="chip" title="Remover" onclick="delP(${i})">${p} ✕</span>`).join('')}</div></div>
+    <div class="card"><h2 style="margin-top:0">6 cores de camisa</h2><div class="grid">${S.colors.map((c,i)=>`<div class="row"><span class="dot" style="background:${COL[c]}"></span><select onchange="setC(${i},this.value);render()">${Object.keys(COL).map(k=>`<option ${k===c?'selected':''}>${k}</option>`).join('')}</select></div>`).join('')}</div></div>
+    <button class="big" onclick="draw()" ${S.players.length===30?'':'style="opacity:.5"'}>Confirmar e sortear times</button>`;
+    return;
+  }
+  const kd=ko();save();
+  let h=`<div class="top"><h1>⚽ Campeonato de Society</h1><button class="g" id="rc" onclick="reset()">Recomeçar</button></div>`;
+  h+=`<h2>Times sorteados</h2><div class="grid">${S.teams.map((t,i)=>`<div class="card"><b>${tn(i)}</b><div class="chips">${t.p.map(p=>`<span class="chip" style="cursor:default">${p}</span>`).join('')}</div></div>`).join('')}</div>`;
+  for(const g of['A','B']){
+    const tb=table(g);
+    h+=`<h2>Grupo ${g}</h2><div class="card tbl"><table><tr><th>#</th><th>Time</th><th>P</th><th>J</th><th>V</th><th>E</th><th>D</th><th>GP</th><th>GC</th><th>SG</th><th>CA</th><th>CV</th></tr>${tb.map((r,i)=>`<tr class="${i<2?'q':''}"><td>${i+1}</td><td>${tn(r.id)}</td><td><b>${r.p}</b></td><td>${r.j}</td><td>${r.v}</td><td>${r.e}</td><td>${r.d}</td><td>${r.gp}</td><td>${r.gc}</td><td>${r.gp-r.gc}</td><td>${r.ca}</td><td>${r.cv}</td></tr>`).join('')}</table></div>
+    <div class="grid">${S.ms.filter(m=>m.g===g).map(card).join('')}</div>`;
+  }
+  if(kd){
+    h+=`<h2>Semifinais</h2><p class="s">2º de um grupo contra o 1º do outro.</p><div class="grid">${S.ms.filter(m=>m.id[0]==='S').map(card).join('')}</div>`;
+    const f=S.ms.find(m=>m.id==='F');
+    if(f){h+=`<h2>Final</h2>${card(f)}`;const w=win(f);if(w!==null)h+=`<div class="card champ">🏆 Campeão: ${tn(w)}<div class="chips" style="justify-content:center">${S.teams[w].p.map(p=>`<span class="chip" style="cursor:default">${p}</span>`).join('')}</div></div>`}
+  }else h+=`<p class="s" style="margin-top:16px">As semifinais aparecem quando os 6 jogos da fase de grupos forem confirmados.</p>`;
+  const fin=S.ms.find(m=>m.id==='F');
+  if(fin&&win(fin)!==null)h+=`<h2>Resumo do campeonato</h2><div class="card"><p class="s">Copie e mande no grupo. Fica pronto para colar no WhatsApp.</p><button class="big" id="cb" onclick="copiar()">📋 Copiar resumo</button></div>`;
+  a.innerHTML=h;
+}
+render();
+</script>
+</body>
+</html>
