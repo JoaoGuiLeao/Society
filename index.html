@@ -136,6 +136,32 @@ function plr(m){
   return `<div class="pl"><div class="bd" style="display:inline-block">Gols (G) e assistências (A)</div><div class="pg">${col('a')}${col('b')}</div><p class="s" style="font-size:.8rem;margin:8px 0 0">A soma de cada time não pode passar dos gols do time, mas pode ser menor (gol contra, por exemplo).</p></div>`;
 }
 function stats(){const o={};S.ms.filter(m=>m.done).forEach(m=>['a','b'].forEach(k=>(m['p'+k]||[]).forEach((x,i)=>{const key=m[k]+'-'+i;o[key]=o[key]||{n:S.teams[m[k]].p[i],t:m[k],g:0,a:0};o[key].g+=x[0];o[key].a+=x[1]})));return Object.values(o)}
+function resumo(){
+  const T=i=>'Time '+S.teams[i].c,L=[];
+  const lst=(m,j)=>{const r=[];['a','b'].forEach(k=>(m['p'+k]||[]).forEach((x,i)=>{if(x[j])r.push(S.teams[m[k]].p[i]+(x[j]>1?' ('+x[j]+')':''))}));return r};
+  const det=m=>{let r='';const g=lst(m,0),a=lst(m,1);if(g.length)r+='\n      ⚽ '+g.join(', ');if(a.length)r+='\n      🅰️ '+a.join(', ');if(m.ya+m.yb+m.ra+m.rb)r+='\n      🟨 '+m.ya+' x '+m.yb+'   🟥 '+m.ra+' x '+m.rb;return r};
+  const jg=m=>m.done?'✅ '+T(m.a)+' *'+m.ga+' x '+m.gb+'* '+T(m.b)+(m.ga===m.gb&&!m.g&&m.pen?' (pên.: '+T(m[m.pen])+')':'')+det(m):'⏳ '+T(m.a)+' x '+T(m.b)+' (a jogar)';
+  L.push('🏆 *CAMPEONATO DE SOCIETY* 🏆','','👥 *TIMES*');
+  S.teams.forEach((t,i)=>L.push('▪️ *'+T(i)+'*: '+t.p.join(', ')));
+  for(const g of['A','B']){
+    L.push('','📊 *GRUPO '+g+'*');
+    table(g).forEach((r,i)=>L.push((i+1)+'º '+T(r.id)+' — *'+r.p+' pts* | '+r.j+'J '+r.v+'V '+r.e+'E '+r.d+'D | SG '+(r.gp-r.gc)+' | GP '+r.gp+' GC '+r.gc+' | 🟨'+r.ca+' 🟥'+r.cv));
+    L.push('','⚽ *JOGOS DO GRUPO '+g+'*');
+    S.ms.filter(m=>m.g===g).forEach(m=>L.push(jg(m)));
+  }
+  const sm=S.ms.filter(m=>m.id[0]==='S'),f=S.ms.find(m=>m.id==='F');
+  if(sm.length){L.push('','🔥 *SEMIFINAIS*');sm.forEach(m=>L.push(jg(m)))}
+  if(f){L.push('','🏁 *FINAL*',jg(f));const w=win(f);if(w!==null)L.push('','👑 *CAMPEÃO: '+T(w).toUpperCase()+'* 👑',S.teams[w].p.join(', '))}
+  const R=(fn,fmt)=>stats().filter(x=>fn(x)>0).sort((x,y)=>fn(y)-fn(x)||y.g-x.g||x.n.localeCompare(y.n)).map((x,i)=>(i+1)+'º '+x.n+' ('+S.teams[x.t].c+') — '+fmt(x));
+  [['🥇 *ARTILHEIROS*',x=>x.g,x=>x.g+(x.g>1?' gols':' gol')],['🅰️ *ASSISTÊNCIAS*',x=>x.a,x=>x.a+(x.a>1?' assist.':' assist.')],['🤝 *PARTICIPAÇÕES EM GOLS*',x=>x.g+x.a,x=>(x.g+x.a)+' ('+x.g+'G + '+x.a+'A)']].forEach(([t,fn,fmt])=>{const r=R(fn,fmt);if(r.length)L.push('',t,...r)});
+  return L.join('\n');
+}
+function copiar(){
+  const t=document.createElement('textarea');t.value=resumo();t.style.cssText='position:fixed;opacity:0';document.body.appendChild(t);t.select();let ok=false;
+  try{ok=document.execCommand('copy')}catch(e){}t.remove();
+  const m=o=>{const b=$('cb');b.textContent=o?'✅ Resumo copiado!':'Não foi possível copiar neste aparelho';setTimeout(()=>{b.textContent='📋 Copiar resumo'},2500)};
+  if(navigator.clipboard&&navigator.clipboard.writeText)navigator.clipboard.writeText(t.value).then(()=>m(true),()=>m(ok));else m(ok);
+}
 let RT='g';
 function closeRk(){$('rk').innerHTML=''}
 function rk(t){
@@ -169,6 +195,8 @@ function render(){
     const f=S.ms.find(m=>m.id==='F');
     if(f){h+=`<h2>Final</h2>${card(f)}`;const w=win(f);if(w!==null)h+=`<div class="card champ">🏆 Campeão: ${tn(w)}<div class="chips" style="justify-content:center">${S.teams[w].p.map(p=>`<span class="chip" style="cursor:default">${p}</span>`).join('')}</div></div>`}
   }else h+=`<p class="s" style="margin-top:16px">As semifinais aparecem quando os 6 jogos da fase de grupos forem confirmados.</p>`;
+  const fin=S.ms.find(m=>m.id==='F');
+  if(fin&&win(fin)!==null)h+=`<h2>Resumo do campeonato</h2><div class="card"><p class="s">Copie e mande no grupo. Fica pronto para colar no WhatsApp.</p><button class="big" id="cb" onclick="copiar()">📋 Copiar resumo</button></div>`;
   a.innerHTML=h;
 }
 render();
